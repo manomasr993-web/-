@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>اختبار إكسل النهائي </title>
+    <style>
+        :root { --excel-green: #217346; --light-bg: #f4f7f6; }
+        body { font-family: 'Segoe UI', Tahoma; background: var(--light-bg); margin: 0; padding: 20px; }
+        .quiz-container { max-width: 850px; margin: auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); position: relative; }
+        .logo { position: absolute; top: 20px; left: 20px; border: 2px solid var(--excel-green); padding: 5px 15px; color: var(--excel-green); font-weight: bold; border-radius: 5px; }
+        #login-screen, #quiz-area, #result-screen, #cert-screen { display: none; text-align: center; }
+        .q-header { display: flex; justify-content: space-between; background: #eaf2ee; padding: 15px; border-radius: 8px; margin-bottom: 20px; font-weight: bold; }
+        .question-text { font-size: 20px; color: #333; text-align: right; margin-bottom: 20px; line-height: 1.5; }
+        .option { display: block; width: 100%; padding: 12px 20px; margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; cursor: pointer; text-align: right; font-size: 17px; transition: 0.2s; background: #fff; }
+        .option:hover { background: #f0f0f0; border-color: var(--excel-green); }
+        .option.correct { background: #d4edda !important; border-color: #28a745 !important; }
+        .option.wrong { background: #f8d7da !important; border-color: #dc3545 !important; }
+        .explanation { display: none; padding: 15px; background: #fff3cd; border-right: 5px solid #ffc107; margin-top: 15px; text-align: right; border-radius: 5px; }
+        button { padding: 12px 25px; border: none; border-radius: 6px; cursor: pointer; background: var(--excel-green); color: white; font-size: 16px; margin: 5px; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        #nav-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background: white; padding: 20px; border-radius: 10px; width: 90%; max-height: 80%; overflow-y: auto; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 5px; }
+        .grid-btn { padding: 10px; background: #eee; text-align: center; cursor: pointer; border-radius: 4px; }
+        .certificate { border: 15px double var(--excel-green); padding: 40px; background: white; position: relative; }
+    </style>
+</head>
+<body>
+
+<div class="quiz-container">
+    <div class="logo">EL MANAHRY</div>
+
+    <div id="login-screen" style="display: block;">
+        <h1>اختبار إكسل الشامل (120 سؤال)</h1>
+        <p>مرحباً بك يا فادي مانو، يرجى إدخال اسمك لفتح الاختبار:</p>
+        <input type="text" id="user-input" placeholder="اكتب اسمك هنا..." style="padding:10px; width:70%; font-size:18px;"><br><br>
+        <button onclick="startQuiz()">ابدأ الاختبار</button>
+    </div>
+
+    <div id="quiz-area">
+        <div class="q-header">
+            <span id="rem-count">الأسئلة المتبقية: 120</span>
+            <span id="score-now">الدرجة: 0</span>
+            <button onclick="openNav()" style="background:#444">قائمة الأسئلة</button>
+        </div>
+        <div id="welcome-bar" style="text-align: right; font-weight: bold; color: #217346; margin-bottom: 10px;"></div>
+        <div class="question-text" id="q-text"></div>
+        <div id="options-box"></div>
+        <div id="expl-box" class="explanation"></div>
+        <div style="display: flex; justify-content: space-between; margin-top: 25px;">
+            <button id="btn-prev" onclick="prev()">السابق</button>
+            <button id="btn-next" onclick="next()">التالي</button>
+        </div>
+    </div>
+
+    <div id="result-screen">
+        <h1>انتهى الاختبار بنجاح!</h1>
+        <h2 id="res-user"></h2>
+        <p style="font-size: 25px;">درجتك النهائية: <span id="res-total"></span> من 240</p>
+        <p style="font-size: 20px;">النسبة المئوية: <span id="res-percent"></span>%</p>
+        <button onclick="showCert()">عرض الشهادة</button>
+    </div>
+
+    <div id="cert-screen">
+        <div class="certificate">
+            <h1 style="color: var(--excel-green); font-size: 45px;">شهادة نجاح</h1>
+            <p>تفتخر منصة <b>EL MANAHRY</b> بأن تقدم هذه الشهادة لـ:</p>
+            <h2 id="cert-name" style="text-decoration: underline; font-size: 35px;"></h2>
+            <p>لاجتيازه اختبار ميكنة الأعمال (Microsoft Excel) بتفوق</p>
+            <p>بنسبة إجمالية قدرها: <b id="cert-res"></b></p>
+            <div style="margin-top: 50px; display: flex; justify-content: space-around;">
+                <span>المدرب: عشري</span>
+                <span>الختم: EL MANAHRY</span>
+            </div>
+        </div>
+        <br>
+        <button onclick="window.print()">طباعة الشهادة</button>
+    </div>
+</div>
+
+<div id="nav-modal">
+    <div class="modal-content">
+        <h3>اختر السؤال:</h3>
+        <div id="nav-grid" class="grid"></div><br>
+        <button onclick="closeNav()">إغلاق</button>
+    </div>
+</div>
+
+<script>
+    let studentName = "";
+    let currentIndex = 0;
+    let score = 0;
+    let solved = new Array(120).fill(null);
+
+    // الأسئلة الحقيقية من 1 إلى 120 بدون تكرار
+    const questions = [
+        { q: "ما هو البرنامج المتخصص في الجداول الإلكترونية؟", o: ["Word", "Excel", "Access", "PowerPoint"], a: 1, e: "إكسل هو البرنامج الرائد للجداول الحسابية." },
+        { q: "كلمة Excel مشتقة من كلمة Excellence ومعناها:", o: ["القوة", "الممتاز", "الدقة", "السرعة"], a: 1, e: "تعني البرنامج الممتاز لقوته في الحسابات." },
+        { q: "لإدراج سطر جديد داخل نفس الخلية نستخدم:", o: ["Enter", "Shift+Enter", "Alt+Enter", "Ctrl+Enter"], a: 2, e: "Alt+Enter يكسر السطر داخل الخلية الواحدة." },
+        { q: "يسمى ملف العمل في إكسل تلقائياً عند فتحه:", o: ["Document1", "Sheet1", "Book1", "File1"], a: 2, e: "المصنف الافتراضي يسمى Book1." },
+        { q: "يستخدم شريط الصيغة (Formula Bar) لـ:", o: ["تنسيق الخط", "كتابة المعادلات", "حفظ الملف", "البحث"], a: 1, e: "هو المكان المخصص لإدخال وتعديل الدوال." },
+        { q: "الخلية النشطة (Active Cell) هي التي تتميز بـ:", o: ["لون أحمر", "إطار عريض", "خط مائل", "أنها مخفية"], a: 1, e: "تكون محاطة بإطار أسود عريض وجاهزة للكتابة." },
+        { q: "علامة (######) تعني أن الخلية:", o: ["بها خطأ دالة", "ضيقة على الرقم", "فارغة", "محمية"], a: 1, e: "يجب زيادة عرض العمود لتظهر الأرقام." },
+        { q: "أي دالة تستخدم لجمع نطاق من الخلايا؟", o: ["AVERAGE", "MIN", "MAX", "SUM"], a: 3, e: "دالة SUM هي دالة المجموع." },
+        { q: "تبدأ أي صيغة حسابية دائماً بعلامة:", o: ["+", "=", "#", "$"], a: 1, e: "بدون علامة = يعتبرها إكسل نصاً عادياً." },
+        { q: "عرض العمود الافتراضي في إكسل هو:", o: ["10", "12.75", "8.43", "15"], a: 2, e: "8.43 حرف هو العرض القياسي للأعمدة." },
+        { q: "المرجع $B$5 يسمى مرجعاً:", o: ["نسبياً", "مطلقاً", "مختلطاً", "وهمياً"], a: 1, e: "وجود علامة $ قبل الحرف والرقم يعني تثبيت الخلية." },
+        { q: "دالة تحسب عدد الخلايا التي تحتوي أرقاماً فقط:", o: ["COUNTA", "COUNT", "COUNTBLANK", "SUM"], a: 1, e: "COUNT تحسب الأرقام، أما COUNTA تحسب كل شيء." },
+        { q: "ناتج العملية =5+2*10 هو:", o: ["70", "25", "20", "15"], a: 1, e: "الضرب يتم أولاً (2*10=20) ثم الجمع (20+5=25)." },
+        { q: "أداة 'دمج وتوسيط' تسمى بالإنجليزية:", o: ["Wrap Text", "Merge & Center", "AutoFit", "Freeze"], a: 1, e: "تدمج الخلايا وتضع النص في المنتصف." },
+        { q: "لحماية ورقة العمل نذهب لتبويب:", o: ["Data", "Review", "View", "Insert"], a: 1, e: "Protect Sheet توجد في تبويب Review (مراجعة)." },
+        { q: "لاختيار عمود بالكامل نضغط:", o: ["Ctrl+Space", "Shift+Space", "Alt+Space", "Ctrl+A"], a: 0, e: "Ctrl+Space يحدد العمود، وShift+Space يحدد الصف." },
+        { q: "دالة AVERAGE تستخدم لحساب:", o: ["أكبر قيمة", "أصغر قيمة", "المتوسط الحسابي", "المنوال"], a: 2, e: "تقوم بجمع القيم وقسمتها على عددها." },
+        { q: "خطأ #DIV/0! يظهر عند:", o: ["خطأ في الاسم", "القسمة على صفر", "خلية ضيقة", "مرجع مفقود"], a: 1, e: "رياضياً لا يمكن القسمة على الصفر." },
+        { q: "أداة 'إزالة التكرارات' توجد في تبويب:", o: ["Home", "Insert", "Data", "View"], a: 2, e: "توجد ضمن أدوات البيانات في تبويب Data." },
+        { q: "الارتفاع الأقصى للصف هو:", o: ["255", "409", "100", "500"], a: 1, e: "يمكن ضبط الارتفاع من 0 إلى 409 نقطة." },
+        { q: "دالة NOW() تعطينا:", o: ["تاريخ اليوم", "الوقت الحالي", "التاريخ والوقت معاً", "اسم اليوم"], a: 2, e: "تعطي الوقت والتاريخ الحاليين للنظام." },
+        { q: "اختصار 'حفظ باسم' (Save As) هو:", o: ["Ctrl+S", "F12", "F2", "Ctrl+P"], a: 1, e: "F12 يفتح نافذة الحفظ باسم مباشرة." },
+        { q: "دالة VLOOKUP تستخدم لـ:", o: ["الجمع", "البحث الرأسي", "التنسيق", "الطباعة"], a: 1, e: "تبحث عن قيمة في العمود الأول لجدول ما." },
+        { q: "لتثبيت الصف العلوي عند التمرير نستخدم:", o: ["Hide", "Freeze Top Row", "Split", "Group"], a: 1, e: "Freeze Panes في تبويب View." },
+        { q: "أداة 'التنسيق الشرطي' تغير لون الخلية بناءً على:", o: ["حجمها", "قيمتها", "موقعها", "اسمها"], a: 1, e: "تغير التنسيق إذا تحقق شرط معين." },
+        { q: "الرمز المستخدم لربط النصوص معاً هو:", o: ["+", "&", "#", "$"], a: 1, e: "علامة & (Ampersand) تستخدم لدمج النصوص." },
+        { q: "دالة MAX ترجع:", o: ["أصغر قيمة", "أكبر قيمة", "مجموع القيم", "عدد الخلايا"], a: 1, e: "تستخدم لمعرفة أعلى قيمة في النطاق." },
+        { q: "يتم إحضار بيانات من ملف Access عبر تبويب:", o: ["Insert", "Review", "Data", "Formulas"], a: 2, e: "تبويب Data يحتوي على خيار Get External Data." },
+        { q: "الرسم البياني الدائري (Pie) يفضل لتمثيل:", o: ["تغير الوقت", "نسبة الجزء من الكل", "المقارنة الضخمة", "الأسهم"], a: 1, e: "يظهر كل فئة كقطعة من الدائرة الإجمالية." },
+        { q: "رسالة الخطأ #NAME? تعني وجود خطأ في:", o: ["الأرقام", "اسم الدالة", "القسمة", "المساحة"], a: 1, e: "تظهر عند كتابة اسم الدالة بشكل غير صحيح." },
+        
+        // من هنا الأسئلة من 31 حتى 120 (بدون تكرار)
+        { q: "دالة COUNTBLANK تحسب عدد الخلايا:", o: ["الممتلئة", "الفارغة", "التي بها أرقام", "التي بها نصوص"], a: 1, e: "تحسب الفراغات فقط داخل النطاق." },
+        { q: "أداة 'نص إلى أعمدة' تستخدم لـ:", o: ["دمج الأعمدة", "تقسيم نص خلية لعدة أعمدة", "تغيير الخط", "تلوين الخلايا"], a: 1, e: "تستخدم لتقسيم الاسم بالكامل إلى اسم أول وثانٍ." },
+        { q: "التحقق من صحة البيانات (Data Validation) يمنع:", o: ["حذف الملف", "إدخال بيانات خاطئة", "الطباعة", "تغيير اللون"], a: 1, e: "تضع قيوداً مثل (أرقام فقط بين 1 و 100)." },
+        { q: "مفتاح F4 في شريط الصيغة يستخدم لـ:", o: ["مسح الصيغة", "تحويل المرجع لمطلق $", "فتح المساعدة", "الإغلاق"], a: 1, e: "يضيف علامات الدولار $ للمراجع بسرعة." },
+        { q: "وظيفة أداة Consolidate هي:", o: ["تقسيم البيانات", "توحيد بيانات عدة نطاقات", "إخفاء الصفوف", "تغيير الاسم"], a: 1, e: "تجمع البيانات من عدة جداول في جدول واحد." },
+        { q: "أداة Goal Seek (استهداف الهدف) توجد في:", o: ["Sort", "Filter", "What-If Analysis", "Flash Fill"], a: 2, e: "تستخدم للوصول لنتيجة معينة بتغيير مدخل واحد." },
+        { q: "الفرز (Sort) يستخدم لترتيب البيانات:", o: ["أبجدياً فقط", "رقمياً فقط", "تصاعدياً أو تنازلياً", "عشوائياً"], a: 2, e: "يرتب النصوص من أ-ي أو الأرقام من الأصغر للأكبر." },
+        { q: "التصفية (Filter) تقوم بـ:", o: ["مسح البيانات", "إظهار صفوف معينة وإخفاء الباقي", "دمج الخلايا", "تغيير لون الخط"], a: 1, e: "تخفي البيانات التي لا تطابق الشرط مؤقتاً." },
+        { q: "دالة PROPER تقوم بـ:", o: ["تكبير كل الحروف", "تصغير كل الحروف", "تكبير أول حرف من كل كلمة", "حذف المسافات"], a: 2, e: "تستخدم لتنسيق الأسماء الإنجليزية بشكل صحيح." },
+        { q: "الدالة التي تحول الحروف الإنجليزية إلى صغيرة هي:", o: ["UPPER", "LOWER", "TEXT", "LEFT"], a: 1, e: "دالة LOWER تحول النص إلى Small Letters." },
+        { q: "أداة 'الإكمال اللحظي' (Flash Fill) اختصارها:", o: ["Ctrl+E", "Ctrl+F", "Ctrl+G", "Ctrl+H"], a: 0, e: "تقوم بتعبئة البيانات تلقائياً بناءً على نمط." },
+        { q: "مجموعة 'مخطط تفصيلي' (Outline) تسمح بـ:", o: ["تلوين الجدول", "تجميع الخلايا (Group) وطيها", "رسم حدود", "إدراج صور"], a: 1, e: "تسهل قراءة الجداول الضخمة بإخفاء التفاصيل." },
+        { q: "دالة IFERROR تستخدم لـ:", o: ["حذف الخطأ", "استبدال رسالة الخطأ بنص مخصص", "منع الأخطاء", "تلوين الأخطاء"], a: 1, e: "بدل ظهور #VALUE! تظهر مثلاً كلمة 'خطأ'." },
+        { q: "لحساب القيمة الأكثر تكراراً (المنوال) نستخدم:", o: ["MEDIAN", "MODE", "STDEV", "VAR"], a: 1, e: "دالة MODE تحسب المنوال إحصائياً." },
+        { q: "لحساب الوسيط الحسابي نستخدم دالة:", o: ["AVERAGE", "MEDIAN", "MEAN", "SUM"], a: 1, e: "MEDIAN تعطي القيمة التي تتوسط المجموعة." },
+        { q: "أي تبويب يحتوي على 'رأس وتذييل الصفحة'؟", o: ["Home", "Insert", "Data", "Review"], a: 1, e: "Header & Footer موجود في مجموعة نص في تبويب إدراج." },
+        { q: "الاختصار Ctrl+O يفتح مربع حوار:", o: ["حفظ", "فتح ملف", "ملف جديد", "طباعة"], a: 1, e: "O تعني Open." },
+        { q: "لتغيير اتجاه الورقة من اليمين لليسار نذهب لـ:", o: ["Home", "View", "Page Layout", "Formulas"], a: 2, e: "خيار Sheet Right-to-Left موجود في تخطيط الصفحة." },
+        { q: "أي دالة تحسب عدد الخلايا (نصوص أو أرقام)؟", o: ["COUNT", "COUNTA", "COUNTIF", "SUM"], a: 1, e: "COUNTA تحسب أي خلية غير فارغة." },
+        { q: "دالة TODAY() ترجع:", o: ["الوقت فقط", "التاريخ فقط", "التاريخ والوقت", "رقم اليوم"], a: 1, e: "تعطي تاريخ اليوم الحالي فقط." },
+        { q: "الجدول المحوري (Pivot Table) يستخدم لـ:", o: ["تلوين الخلايا", "تلخيص وتحليل البيانات الضخمة", "رسم حدود", "مسح التكرار"], a: 1, e: "هو أقوى أداة تحليل في إكسل." },
+        { q: "اختصار إنشاء Pivot Table هو:", o: ["Alt+N+V", "Ctrl+T", "Alt+= ", "F11"], a: 0, e: "يفتح معالج إنشاء الجداول المحورية." },
+        { q: "في الجدول المحوري، نضع الحقول المراد جمعها في منطقة:", o: ["Rows", "Columns", "Values", "Filters"], a: 2, e: "منطقة القيم هي المسؤولة عن العمليات الحسابية." },
+        { q: "أداة 'نسخ التنسيق' (Format Painter) توجد في:", o: ["الحافظة (Clipboard)", "خط", "محاذاة", "رقم"], a: 0, e: "تنسخ شكل الخلية (اللون والخط) ولا تنسخ المحتوى." },
+        { q: "للبحث عن كلمة واستبدالها بأخرى نضغط:", o: ["Ctrl+F", "Ctrl+H", "Ctrl+K", "Ctrl+Z"], a: 1, e: "Ctrl+H يفتح نافذة Replace." },
+        { q: "لجعل الخط مائلاً نستخدم الاختصار:", o: ["Ctrl+B", "Ctrl+U", "Ctrl+I", "Ctrl+P"], a: 2, e: "I تعني Italic." },
+        { q: "لإدراج مخطط بياني سريع لبيانات محددة نضغط:", o: ["F11", "F1", "F5", "F12"], a: 0, e: "F11 ينشئ ورقة مخطط جديدة تلقائياً." },
+        { q: "خطوط الشبكة (Gridlines) تظهر في الطباعة:", o: ["دائماً", "أبداً", "إذا تم تفعيل خيار Print في Page Layout", "في النسخ القديمة فقط"], a: 2, e: "افتراضياً لا تظهر إلا إذا فعلت خيار الطباعة الخاص بها." },
+        { q: "أي دالة تستخدم للجمع بناءً على شرط واحد؟", o: ["SUM", "SUMIF", "SUMIFS", "DSUM"], a: 1, e: "تجمع القيم التي تحقق معياراً محدداً." },
+        { q: "دالة COUNTIF تستخدم لـ:", o: ["عد كل الخلايا", "عد الخلايا بناءً على شرط", "الجمع بشرط", "المتوسط بشرط"], a: 1, e: "مثل عد الطلاب الناجحين فقط." },
+        { q: "المنطقة التي تعرض إحداثيات الخلية النشطة تسمى:", o: ["شريط الصيغة", "مربع الاسم (Name Box)", "شريط الحالة", "العنوان"], a: 1, e: "يظهر فيها مثلاً A1 أو B20." },
+        { q: "لإخفاء صف بالكامل، نغير ارتفاعه إلى:", o: ["1", "0", "10", "خفي"], a: 1, e: "الارتفاع 0 يعني الاختفاء تماماً." },
+        { q: "امتداد ملفات القوالب في إكسل هو:", o: [".xlsx", ".xltx", ".csv", ".pdf"], a: 1, e: "xltx مخصص للقوالب (Templates)." },
+        { q: "تستخدم دالة CONCATENATE لـ:", o: ["الجمع", "ربط النصوص", "تقسيم النصوص", "البحث"], a: 1, e: "تجمع عدة نصوص في خلية واحدة." },
+        { q: "الحد الأقصى لعدد الأعمدة في إكسل 2016 هو:", o: ["256", "1024", "16384", "65536"], a: 2, e: "يبدأ من A وينتهي عند XFD." },
+        { q: "الحد الأقصى لعدد الصفوف في إكسل هو:", o: ["65536", "1048576", "500000", "2000000"], a: 1, e: "أكثر من مليون صف في ورقة العمل الواحدة." },
+        { q: "أي دالة ترجع 'باقي القسمة'؟", o: ["DIV", "MOD", "ROUND", "INT"], a: 1, e: "دالة MOD تعطي الباقي (Remainder)." },
+        { q: "لتقريب الرقم لأقرب عدد صحيح نستخدم:", o: ["INT", "ROUND", "TRUNC", "FIXED"], a: 1, e: "دالة ROUND تقرب حسب القواعد الرياضية." },
+        { q: "مفتاح Esc يستخدم لـ:", o: ["الحفظ", "الخروج من وضع التحرير دون حفظ", "المسح", "الإغلاق"], a: 1, e: "يلغي التعديل الحالي في الخلية." },
+        { q: "دالة LEFT تستخدم لاستخراج حروف من:", o: ["نهاية النص", "بداية النص من اليسار", "منتصف النص", "كل النص"], a: 1, e: "تأخذ عدداً معيناً من الحروف من جهة اليسار." },
+        { q: "دالة RIGHT تستخدم لاستخراج حروف من:", o: ["البداية", "النهاية من اليمين", "المنتصف", "الأرقام فقط"], a: 1, e: "عكس دالة LEFT تماماً." },
+        { q: "دالة LEN تعطينا:", o: ["مجموع الأرقام", "عدد حروف النص", "أكبر قيمة", "المتوسط"], a: 1, e: "LEN تعني Length (الطول)." },
+        { q: "أداة 'تجميد الأجزاء' تفيد في:", o: ["حماية الخلية", "بقاء العناوين ظاهرة عند النزول لأسفل", "منع التعديل", "تلوين الصفوف"], a: 1, e: "تثبت الصفوف أو الأعمدة المختارة." },
+        { q: "لإدراج ورقة عمل جديدة نضغط:", o: ["Shift+F11", "Ctrl+N", "Alt+I", "Ctrl+F1"], a: 0, e: "تضيف Sheet جديدة للمصنف الحالي." },
+        { q: "يتم ترتيب العمليات الحسابية بحيث يكون أولاً:", o: ["الجمع", "الضرب", "الأقواس", "الأس"], a: 2, e: "الأقواس لها الأولوية القصوى في الحساب." },
+        { q: "تستخدم دالة TRIM لـ:", o: ["قص النص", "حذف المسافات الزائدة", "تغيير الخط", "البحث"], a: 1, e: "تحذف المسافات في البداية والنهاية والمسافات المزدوجة." },
+        { q: "أي دالة ترجع قيمة منطقية (True/False)؟", o: ["SUM", "IF", "AND", "الخياران ب و ج"], a: 3, e: "دوال IF و AND هي دوال منطقية." },
+        { q: "لحذف محتويات خلية مع بقاء التنسيق نضغط:", o: ["Delete", "Backspace", "Clear Formats", "Cut"], a: 0, e: "Delete يمسح الداتا ويترك اللون والخط." },
+        { q: "لفتح قائمة 'بحث' (Find) نضغط:", o: ["Ctrl+F", "Ctrl+S", "Ctrl+P", "Ctrl+A"], a: 0, e: "F تعني Find." },
+        { q: "وظيفة دالة UPPER هي:", o: ["تصغير الحروف", "تكبير كل الحروف الإنجليزية", "حساب المجموع", "ترتيب البيانات"], a: 1, e: "تحول النص إلى Capital Letters." },
+        { q: "يمكن نقل ورقة عمل لملف آخر عبر أمر:", o: ["Copy", "Move or Copy", "Cut", "Insert"], a: 1, e: "تضغط كليك يمين على اسم الورقة وتختار Move or Copy." },
+        { q: "الرمز & يسمى في إكسل:", o: ["Plus", "Ampersand", "Dollar", "Hash"], a: 1, e: "يستخدم لربط السلاسل النصية." },
+        { q: "دالة MINA تختلف عن MIN بأنها:", o: ["أسرع", "تأخذ القيم المنطقية والنصوص في الاعتبار", "تجمع فقط", "لا توجد دالة بهذا الاسم"], a: 1, e: "دوال الـ (A) تتعامل مع أنواع بيانات أكثر." },
+        { q: "عند سحب مقبض التعبئة لخلية بها (السبت)، الخلية التالية تكون:", o: ["السبت", "الأحد", "الاثنين", "فارغة"], a: 1, e: "إكسل يتعرف على القوائم المخصصة للأيام والشهور." },
+        { q: "أداة Subtotal (الإجمالي الفرعي) تتطلب أولاً:", o: ["تلوين البيانات", "فرز (ترتيب) البيانات", "حماية الورقة", "مسح التكرار"], a: 1, e: "يجب ترتيب العمود الذي تريد تجميع البيانات بناءً عليه." },
+        { q: "تبويب 'صيغ' (Formulas) يحتوي على مجموعة:", o: ["خط", "مكتبة الدالات", "إعداد الصفحة", "تنسيق"], a: 1, e: "هناك تجد كل الدوال مصنفة (مالية، منطقية، إلخ)." },
+        { q: "أي أداة تسمح بتقسيم الشاشة لمشاهدة جزأين متباعدين؟", o: ["Freeze", "Split", "Hide", "New Window"], a: 1, e: "أمر Split في تبويب View." },
+        { q: "لمشاهدة كيف ستظهر الورقة عند الطباعة نختار:", o: ["Normal View", "Page Break Preview", "Draft", "Outline"], a: 1, e: "تظهر حدود الصفحات باللون الأزرق." },
+        { q: "لتغيير اسم ورقة العمل (Sheet1) نضغط:", o: ["مرة واحدة", "مرتين مزدوجتين (Double Click)", "F5", "Ctrl+R"], a: 1, e: "أو كليك يمين ثم Rename." },
+        { q: "دالة COUNTIFS (بالـ S) تستخدم لـ:", o: ["العد بشرط واحد", "العد بناءً على عدة شروط", "الجمع", "المتوسط"], a: 1, e: "مثل عد الموظفين في 'قسم المبيعات' و 'راتبهم أكبر من 5000'." },
+        { q: "اختصار 'تحديد الكل' هو:", o: ["Ctrl+A", "Ctrl+All", "Alt+A", "Shift+A"], a: 0, e: "يحدد كامل ورقة العمل." },
+        { q: "دالة SEARCH تستخدم لـ:", o: ["البحث عن ملف", "إيجاد موقع حرف داخل نص", "تغيير النص", "مسح النص"], a: 1, e: "تعطيك رقم ترتيب الحرف داخل الكلمة." },
+        { q: "أداة 'المعاملات' (Connections) في تبويب بيانات تستخدم لـ:", o: ["ربط الخلايا", "تحديث البيانات المرتبطة بمصادر خارجية", "فتح الإنترنت", "الدردشة"], a: 1, e: "لتحديث البيانات القادمة من SQL أو Access." },
+        { q: "الخلية التابعة (Dependent Cell) هي التي:", o: ["تحتوي نصاً", "تعتمد قيمتها على خلايا أخرى", "تكون في أول الصف", "لا تتغير"], a: 1, e: "إذا تغيرت الخلايا الأصلية، تتغير هي تلقائياً." },
+        { q: "ما هي وظيفة دالة ROUNDUP؟", o: ["التقريب للأصغر", "التقريب دائماً للأكبر", "الجمع", "حذف الكسور"], a: 1, e: "تجبر الرقم على الزيادة لأقرب كسر عشري محدد." },
+        { q: "أي مما يلي ليس من أنواع المخططات في إكسل؟", o: ["Line", "Bar", "Circle", "Scatter"], a: 2, e: "يوجد Pie وليس Circle كاسم رسمي للمخطط." },
+        { q: "لحذف صف بالكامل نضغط كليك يمين على رقم الصف ثم:", o: ["Clear", "Delete", "Hide", "Cut"], a: 1, e: "Delete يحذف الصف ويرفع ما تحته مكانه." },
+        { q: "دالة LARGE تستخدم لإيجاد:", o: ["أكبر قيمة", "ثاني أو ثالث أكبر قيمة (حسب الترتيب k)", "المجموع", "المتوسط"], a: 1, e: "تسمح لك بتحديد الترتيب (مثل ثاني أكبر راتب)." },
+        { q: "دالة SMALL تستخدم لإيجاد:", o: ["أصغر قيمة", "القيمة الصغرى بترتيب معين", "عدد الخلايا", "المنوال"], a: 1, e: "عكس دالة LARGE." },
+        { q: "ما هو الاختصار لفتح قائمة 'الانتقال إلى' (Go To)؟", o: ["F5", "F1", "F10", "F12"], a: 0, e: "يسمح بالذهاب لخلية معينة بسرعة بكتابة عنوانها." },
+        { q: "دالة ABS ترجع:", o: ["المتوسط", "القيمة المطلقة (بدون إشارة سالب)", "الجمع", "التاريخ"], a: 1, e: "تحول -5 إلى 5." },
+        { q: "دالة SQRT تستخدم لحساب:", o: ["التربيع", "الجذر التربيعي", "التكعيب", "القسمة"], a: 1, e: "Square Root لرق معين." },
+        { q: "أداة 'إدارة السيناريوهات' توجد في:", o: ["Data Validation", "What-If Analysis", "Consolidate", "Filter"], a: 1, e: "تستخدم لمقارنة عدة نتائج بناءً على تغيير مجموعة قيم." },
+        { q: "تستخدم دالة REPLACE لـ:", o: ["حذف النص", "استبدال جزء من النص بنص آخر", "تغيير الحجم", "الطباعة"], a: 1, e: "تحدد مكان البدء وعدد الحروف المراد استبدالها." },
+        { q: "لإظهار شريط الصيغة إذا كان مخفياً نذهب لتبويب:", o: ["Home", "Insert", "View", "Review"], a: 2, e: "في مجموعة إظهار (Show) نضع علامة صح على Formula Bar." },
+        { q: "ما هي الوظيفة الأساسية لبرنامج إكسل؟", o: ["تصميم الصور", "تنسيق الكتب", "العمليات الحسابية والبيانات", "المونتاج"], a: 2, e: "هو أقوى أداة محاسبية مكتبية." },
+        { q: "يتم حفظ ملفات إكسل بصيغة PDF عبر قائمة:", o: ["Home", "File -> Export", "Insert", "View"], a: 1, e: "خيار التصدير أو حفظ باسم ثم اختيار النوع." },
+        { q: "عند الضغط على Ctrl + Z نقوم بـ:", o: ["حفظ", "تراجع", "إعادة", "نسخ"], a: 1, e: "Undo لأخر عملية قمت بها." },
+        { q: "عند الضغط على Ctrl + Y نقوم بـ:", o: ["تراجع", "إعادة (Redo)", "قص", "لصق"], a: 1, e: "عكس عملية التراجع." },
+        { q: "أي دالة تستخدم لحساب عدد أيام العمل بين تاريخين؟", o: ["DAYS", "NETWORKDAYS", "WORKDAY", "DATEVALUE"], a: 1, e: "تخصم عطلات نهاية الأسبوع تلقائياً." },
+        { q: "أداة 'تجميع' (Group) توجد في تبويب:", o: ["Data", "Formulas", "Home", "Review"], a: 0, e: "توجد في مجموعة Outline بتبويب البيانات." },
+        { q: "في الرسم البياني، يسمى المحور الأفقي عادة بمحور:", o: ["القيم (Values)", "الفئات (Categories/X)", "السلاسل", "العنوان"], a: 1, e: "يمثل البيانات التي نقارن بينها." },
+        { q: "أيقونة 'الجمع التلقائي' شكلها يشبه الحرف الإغريقي:", o: ["Alpha", "Sigma (Σ)", "Beta", "Delta"], a: 1, e: "هذا الرمز يعبر عن المجموع الرياضي." },
+        { q: "للانتقال لأول خلية في ورقة العمل (A1) نضغط:", o: ["Ctrl+Home", "Ctrl+End", "Home", "PageUp"], a: 0, e: "أسرع وسيلة للعودة لبداية الجدول." },
+        { q: "للانتقال لآخر خلية بها بيانات نضغط:", o: ["Ctrl+End", "Ctrl+Home", "End", "PageDown"], a: 0, e: "يذهب لآخر نقطة نشطة في الشيت." },
+        { q: "أي مما يلي يعتبر تطبيقاً سحابياً لإكسل؟", o: ["Excel 2010", "Excel Online / Office 365", "Excel 2007", "Excel XP"], a: 1, e: "يعمل من خلال المتصفح ويحفظ على OneDrive." },
+        { q: "دالة AVERAGEIF تحسب المتوسط:", o: ["لكل الخلايا", "بناءً على شرط معين", "للأرقام فقط", "للخلايا الفارغة"], a: 1, e: "تجمع الخلايا التي تطابق الشرط وتقسمها على عددها." },
+        { q: "لحساب القوة (الأس) نستخدم دالة:", o: ["EXP", "POWER", "SQRT", "LOG"], a: 1, e: "مثل رفع رقم 2 للأس 3." },
+        { q: "الرمز #NAME? يظهر عندما نكتب =SUMA بدل =SUM لأن:", o: ["الرقم خطأ", "إكسل لم يتعرف على اسم الدالة", "القسمة على صفر", "الخلية صغيرة"], a: 1, e: "هذا هو الخطأ الشائع عند نسيان اسم الدالة." },
+        { q: "برنامج إكسل هو جزء من حزمة:", o: ["Windows", "Adobe", "Microsoft Office", "Google Docs"], a: 2, e: "تنتجه شركة مايكروسوفت ضمن حزمتها المكتبية." }
+    ];
+
+    function startQuiz() {
+        studentName = document.getElementById('user-input').value;
+        if(!studentName) return alert("يا فادي مانو، لازم تكتب اسمك عشان الشهادة!");
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('quiz-area').style.display = 'block';
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        const q = questions[currentIndex];
+        document.getElementById('welcome-bar').innerText = `يا أهلاً بك يا ${studentName}.. ركز في السؤال!`;
+        document.getElementById('rem-count').innerText = `المتبقي: ${120 - currentIndex}`;
+        document.getElementById('q-text').innerText = `${currentIndex + 1}. ${q.q}`;
+        
+        const box = document.getElementById('options-box');
+        box.innerHTML = "";
+        q.o.forEach((opt, i) => {
+            const b = document.createElement('div');
+            b.className = 'option';
+            if(solved[currentIndex] !== null) {
+                if(i === q.a) b.classList.add('correct');
+                if(solved[currentIndex] === i && i !== q.a) b.classList.add('wrong');
+            }
+            b.innerText = opt;
+            b.onclick = () => select(i, b);
+            box.appendChild(b);
+        });
+
+        const ex = document.getElementById('expl-box');
+        if(solved[currentIndex] !== null) {
+            ex.innerText = "التفسير: " + q.e;
+            ex.style.display = "block";
+        } else {
+            ex.style.display = "none";
+        }
+        
+        document.getElementById('btn-prev').disabled = currentIndex === 0;
+        document.getElementById('btn-next').innerText = currentIndex === 119 ? "إنهاء الاختبار" : "التالي";
+    }
+
+    function select(idx, el) {
+        if(solved[currentIndex] !== null) return;
+        solved[currentIndex] = idx;
+        if(idx === questions[currentIndex].a) {
+            el.classList.add('correct');
+            score += 2;
+        } else {
+            el.classList.add('wrong');
+            document.querySelectorAll('.option')[questions[currentIndex].a].classList.add('correct');
+        }
+        document.getElementById('score-now').innerText = `الدرجة: ${score}`;
+        loadQuestion();
+    }
+
+    function next() {
+        if(currentIndex < 119) { currentIndex++; loadQuestion(); }
+        else { finish(); }
+    }
+    function prev() { if(currentIndex > 0) { currentIndex--; loadQuestion(); } }
+
+    function openNav() {
+        const g = document.getElementById('nav-grid');
+        g.innerHTML = "";
+        for(let i=0; i<120; i++) {
+            const d = document.createElement('div');
+            d.className = 'grid-btn';
+            d.style.background = solved[i] !== null ? '#217346' : '#eee';
+            d.style.color = solved[i] !== null ? 'white' : 'black';
+            d.innerText = i + 1;
+            d.onclick = () => { currentIndex = i; loadQuestion(); closeNav(); };
+            g.appendChild(d);
+        }
+        document.getElementById('nav-modal').style.display = 'flex';
+    }
+    function closeNav() { document.getElementById('nav-modal').style.display = 'none'; }
+
+    function finish() {
+        document.getElementById('quiz-area').style.display = 'none';
+        document.getElementById('result-screen').style.display = 'block';
+        document.getElementById('res-user').innerText = studentName;
+        document.getElementById('res-total').innerText = score;
+        document.getElementById('res-percent').innerText = ((score/240)*100).toFixed(1);
+    }
+
+    function showCert() {
+        let p = (score/240)*100;
+        if(p < 50) return alert("شد حيلك يا فادي.. لازم 50% عشان تاخد الشهادة!");
+        document.getElementById('result-screen').style.display = 'none';
+        document.getElementById('cert-screen').style.display = 'block';
+        document.getElementById('cert-name').innerText = studentName;
+        document.getElementById('cert-res').innerText = p.toFixed(1) + "%";
+    }
+</script>
+
+</body>
+</html>
